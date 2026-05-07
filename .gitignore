@@ -1,0 +1,83 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Yukisei CV Engine — .gitignore
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Secretos y credenciales — NUNCA commitear ────────────────────────────────
+.env
+.env.local
+.env.production
+.env.staging
+.env.*.local
+*.pem
+*.key
+secrets/
+
+# ── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+*.pyo
+.hypothesis/
+
+# ── Modelos ML — pesados, no commitear ───────────────────────────────────────
+*.bin
+*.safetensors
+models/
+!models/.gitkeep
+model_cache/
+# Excepciones: permitir el .gitkeep de los directorios
+!**/.gitkeep
+
+# ── Jupyter ──────────────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# ── Node / Frontend ───────────────────────────────────────────────────────────
+node_modules/
+dist/
+build/
+.next/
+.nuxt/
+*.local
+
+# ── Logs ─────────────────────────────────────────────────────────────────────
+logs/
+*.log
+log/
+
+# ── Datasets grandes — usar .gitkeep para mantener carpetas ──────────────────
+datasets/synthetic_cvs/*.json
+datasets/job_postings/*.json
+!datasets/**/.gitkeep
+
+# ── Docker ────────────────────────────────────────────────────────────────────
+.docker/
+
+# ── IDE / Editores ────────────────────────────────────────────────────────────
+.vscode/settings.json
+.vscode/launch.json
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ── Archivos temporales de CV de prueba ───────────────────────────────────────
+Mi_CV/
+*.pdf
+!datasets/**/*.pdf

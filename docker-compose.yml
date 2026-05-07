@@ -1,0 +1,170 @@
+version: "3.9"
+
+# ╔══════════════════════════════════════════════════╗
+# ║  CV Simulator — Docker Compose                   ║
+# ║  Infraestructura completa de desarrollo          ║
+# ╚══════════════════════════════════════════════════╝
+
+services:
+
+  # ─────────────────────────────────────────────────
+  # BASE DE DATOS RELACIONAL
+  # ─────────────────────────────────────────────────
+  postgres:
+    image: postgres:15-alpine
+    container_name: cv_simulator_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cvuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cvpassword}
+      POSTGRES_DB: ${POSTGRES_DB:-cv_simulator}
+    ports:
+      - "5433:5432"    # 5432 en uso por otro proyecto; acceso local: localhost:5433
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cvuser} -d ${POSTGRES_DB:-cv_simulator}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ─────────────────────────────────────────────────
+  # CACHE Y COLAS
+  # ─────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: cv_simulator_redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - "6380:6379"    # 6379 en uso por otro proyecto; acceso local: localhost:6380
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ─────────────────────────────────────────────────
+  # VECTOR DATABASE
+  # ─────────────────────────────────────────────────
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: cv_simulator_qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"   # HTTP API
+      - "6334:6334"   # gRPC
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:6333/ > /dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ─────────────────────────────────────────────────
+  # OBJECT STORAGE (Archivos PDF/DOCX)
+  # ─────────────────────────────────────────────────
+  minio:
+    image: minio/minio:latest
+    container_name: cv_simulator_minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+    ports:
+      - "9000:9000"   # API
+      - "9001:9001"   # Console Web
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9000/minio/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ─────────────────────────────────────────────────
+  # API BACKEND (FastAPI)
+  # ─────────────────────────────────────────────────
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: cv_simulator_api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-cvuser}:${POSTGRES_PASSWORD:-cvpassword}@postgres:5432/${POSTGRES_DB:-cv_simulator}
+      QDRANT_URL: http://qdrant:6333
+      REDIS_URL: redis://redis:6379/0
+      MINIO_ENDPOINT: minio:9000
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./api:/app           # Hot-reload en desarrollo
+      - ./scripts:/app/scripts
+      - ./datasets:/app/datasets
+      - model_cache:/root/.cache/torch  # Cachear modelo de embeddings
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_started   # Qdrant no tiene curl; la app reintenta conexión
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8000/api/v1/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s  # La carga del modelo de embeddings toma tiempo
+
+  # ─────────────────────────────────────────────────
+  # FRONTEND (React 18)
+  # ─────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: cv_simulator_frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:8000
+    ports:
+      - "3001:3000"    # 3000 en uso por fintech-grafana; acceso local: localhost:3001
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - ./frontend/src:/app/src  # Hot-reload en desarrollo
+
+# ─────────────────────────────────────────────────
+# VOLÚMENES PERSISTENTES
+# ─────────────────────────────────────────────────
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  qdrant_data:
+    driver: local
+  minio_data:
+    driver: local
+  model_cache:    # Cache del modelo SentenceTransformers
+    driver: local
+
+# ─────────────────────────────────────────────────
+# REDES
+# ─────────────────────────────────────────────────
+networks:
+  default:
+    name: cv_simulator_network

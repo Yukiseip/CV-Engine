@@ -1,0 +1,58 @@
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+
+# Schemas y validación
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+
+# Parser de CV
+pdfplumber>=0.9.0
+python-docx>=1.1.0
+spacy>=3.7.0
+
+# NLP / Embeddings (local, sin costo API)
+sentence-transformers>=2.3.0
+
+# Bases de datos
+asyncpg>=0.29.0
+sqlalchemy[asyncio]>=2.0.25
+alembic>=1.13.0
+
+# Cache
+redis[hiredis]>=5.0.0
+
+# Vector DB
+qdrant-client>=1.7.0
+
+# Object Storage
+minio>=7.2.0
+
+# APIs de IA Generativa
+groq>=0.4.0
+mistralai>=0.4.0
+
+# Templates de prompts
+jinja2>=3.1.3
+
+# Retry y circuit breaker
+tenacity>=8.2.0
+
+# Logging estructurado
+structlog>=24.1.0
+
+# Upload de archivos
+python-multipart>=0.0.9
+
+# Detección de tipo MIME (seguridad)
+python-magic>=0.4.27
+
+# Tests
+pytest>=8.0.0
+pytest-asyncio>=0.23.0
+pytest-cov>=4.1.0
+httpx>=0.26.0          # Cliente async para tests de FastAPI
+aiosqlite>=0.19.0      # Para base de datos in-memory en tests
+
+# Dev tools
+ruff>=0.2.0
+mypy>=1.8.0
