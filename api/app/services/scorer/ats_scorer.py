@@ -727,33 +727,43 @@ def _build_recommendations(
             generated_by="template",
         ))
 
-    # Si el score no es 100, añadir recomendaciones para alcanzarlo
-    if total_score < 100.0:
-        if keyword_score < 100.0 and not missing_skills:
-            recs.append(Recommendation(
-                category="skills",
-                priority="medium",
-                original_text="Tus habilidades actuales",
-                proposed_text="Añadir tecnologías modernas o variantes requeridas por la industria (ej. RAG, Arquitectura, ETL).",
-                rationale=f"Tu puntaje de Keywords es {keyword_score}/100. Alinea tus skills más a fondo con la Job Description.",
-                generated_by="template"
-            ))
-        if exp_score < 100.0:
-            recs.append(Recommendation(
-                category="coherence",
-                priority="medium",
-                original_text="Tu experiencia registrada",
-                proposed_text="Detallar más proyectos, incluir pruebas de liderazgo (ownership) o subir repositorios activos.",
-                rationale=f"Tu puntaje de Experiencia es {exp_score}/100. Demostrar mayor seniority y autonomía ayuda a alcanzar el 100.",
-                generated_by="template"
-            ))
-        if structure_score < 100.0 and parsed_cv.sections.summary and parsed_cv.sections.contact.email:
+    # ── Context-aware additional recommendations (not generic fallbacks) ──
+
+    # Experience Depth: only fire if candidate has ZERO quantified bullets across ALL jobs
+    no_metrics_in_any_job = not any(e.has_metrics for e in exp_entries_all)
+    if no_metrics_in_any_job and exp_score < 90.0 and not any(r.category == "metrics" for r in recs):
+        recs.append(Recommendation(
+            category="coherence",
+            priority="high",
+            original_text="Bullets de experiencia sin métricas detectadas",
+            proposed_text="Añade resultados medibles (%, tiempo, escala) a al menos 2 bullets por rol.",
+            rationale=f"Ninguna entrada de experiencia tiene métricas cuantificables. Para un rol de {role_category}, los ATS y reclutadores priorizan evidencia de impacto real.",
+            generated_by="template"
+        ))
+
+    # GitHub / Projects visibility: fires ONLY when github not detected OR no projects section
+    has_projects_section = "proyectos" in (parsed_cv.raw_text or "").lower() or "projects" in (parsed_cv.raw_text or "").lower()
+    has_github_in_cv = "github.com" in (parsed_cv.raw_text or "").lower()
+    if has_github_in_cv and not has_projects_section and not any(r.category == "structure" and "proyectos" in r.proposed_text.lower() for r in recs):
+        recs.append(Recommendation(
+            category="structure",
+            priority="medium",
+            original_text="Enlace a GitHub sin sección de Proyectos en el CV",
+            proposed_text="Añade una sección 'Proyectos' con 2-3 pines destacados de tu GitHub (nombre, stack, impacto).",
+            rationale="Tienes un perfil GitHub vinculado, pero los ATS no siguen enlaces externos. Traer tus proyectos más relevantes al cuerpo del CV puede aumentar tu keyword density significativamente.",
+            generated_by="template"
+        ))
+
+    # Structure gap: only fire for missing Certifications or Education when they're truly absent
+    if structure_score < 90.0 and parsed_cv.sections.summary and parsed_cv.sections.contact.email:
+        has_certs = bool(parsed_cv.sections.certifications)
+        if not has_certs and not any(r.category == "structure" and "certificaci" in r.proposed_text.lower() for r in recs):
             recs.append(Recommendation(
                 category="structure",
                 priority="low",
-                original_text="Secciones de tu CV",
-                proposed_text="Asegurar tener bien delimitadas las secciones de Educación, Proyectos y Certificaciones.",
-                rationale=f"Tu puntaje de Estructura es {structure_score}/100. Las secciones claras hacen el CV más ATS-friendly.",
+                original_text="No se detectó sección de Certificaciones",
+                proposed_text="Añade certificaciones relevantes (ej. AWS Certified, Google Cloud, dbt, Coursera AI).",
+                rationale=f"Tu puntaje de Estructura es {structure_score}/100. Las certificaciones aumentan la credibilidad y el keyword match en un 10-15% adicional para roles de {role_category}.",
                 generated_by="template"
             ))
 

@@ -1,4 +1,4 @@
-# 🚀 Antigravity CV Simulator - Manual de Uso
+# 🚀 CV Simulator - Manual de Uso
 
 Bienvenido al manual de operación y despliegue del **CV Simulator**. Este proyecto es una plataforma avanzada impulsada por reglas deterministas e Inteligencia Artificial que simula el proceso de evaluación de currículums de los sistemas ATS modernos (Applicant Tracking Systems).
 

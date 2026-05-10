@@ -143,6 +143,14 @@ app.add_exception_handler(Exception, unhandled_exception_handler)
 
 # ─── Routers ─────────────────────────────────────────────────────────────────
 
+@app.get("/")
+async def root():
+    return {
+        "message": "CV Simulator API (Multi-Agent V2) is running!",
+        "docs": "http://localhost:8000/docs",
+        "health": "http://localhost:8000/api/v1/health"
+    }
+
 # Routers
 app.include_router(health_router)
 app.include_router(cv_router, prefix="/api/v1")
